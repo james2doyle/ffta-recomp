@@ -139,7 +139,8 @@ update the same file.
 unpacked to `$XDG_DATA_HOME/ffta-recomp/app` (default
 `~/.local/share/ffta-recomp/app`). That folder holds the executable,
 `saves/ffta_us.sav`, `rom.cfg`, and the config/keybind files; updating the
-AppImage keeps them. In Game Mode it defaults to borderless fullscreen with
+AppImage keeps them. Started from RecompLauncher, that folder is
+`recompdata/app` inside the launcher's game folder instead. In Game Mode it defaults to borderless fullscreen with
 the resize-driven widescreen view. Override with `--window`, `--scale`, or
 `--view-width`, or set `FFTA_APPIMAGE_NO_DECK_DEFAULTS=1`. If FUSE is
 unavailable, run with `APPIMAGE_EXTRACT_AND_RUN=1` or

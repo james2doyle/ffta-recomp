@@ -8,7 +8,8 @@ specific to this game:
 * **Writable sidecars.** The runtime stores ``rom.cfg``, ``config.ini``,
   ``keybinds.ini`` and ``saves/`` beside the executable. An AppImage mount
   is read-only, so ``AppRun`` unpacks the payload once to
-  ``$XDG_DATA_HOME/ffta-recomp/app`` (default ``~/.local/share/...``) and
+  ``$XDG_DATA_HOME/ffta-recomp/app`` (default ``~/.local/share/...``;
+  ``$RECOMPLAUNCHER_DATA/app`` when RecompLauncher starts it) and
   runs it there. Updates copy the new payload over that directory without
   deleting the player's files.
 
@@ -75,7 +76,8 @@ beside your user data at:
 and runs it from there — the game stores `rom.cfg`, menu settings and
 `saves/` beside the executable, and the AppImage mount is read-only.
 Updating to a newer AppImage refreshes the game files in that directory but
-keeps your ROM pick, settings and saves.
+keeps your ROM pick, settings and saves. Started from RecompLauncher, the
+game lives in `recompdata/app` inside the launcher's game folder instead.
 
 ### Steam Deck
 
@@ -209,7 +211,10 @@ if [ -z "${{APPDIR:-}}" ]; then
 fi
 
 APP_ID='{app_id}'
-if [ -n "${{XDG_DATA_HOME:-}}" ]; then
+# RecompLauncher passes the game's own data folder; keep everything there.
+if [ -n "${{RECOMPLAUNCHER_DATA:-}}" ]; then
+    DATA_ROOT="$RECOMPLAUNCHER_DATA"
+elif [ -n "${{XDG_DATA_HOME:-}}" ]; then
     DATA_ROOT="$XDG_DATA_HOME/ffta-recomp"
 elif [ -n "${{HOME:-}}" ]; then
     DATA_ROOT="$HOME/.local/share/ffta-recomp"
