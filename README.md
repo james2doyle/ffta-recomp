@@ -55,7 +55,12 @@ no Nintendo BIOS dump is required.
 | Select | Backspace | Back (Select) |
 | L / R | C / V | LB / RB |
 | Fast-forward (hold) | Tab (Turbo) / 2 | Right trigger |
-| In-game menu | Del | Guide or Y button |
+| Custom Overlay Menu | Del | Guide or Y button |
+
+On Android, use the on-screen touch controls — tap the `FF` pill at the top
+of the screen to toggle the speed boost; open the menu with a long-press,
+three-finger tap, or the system Back gesture. Use the on-screen A/B buttons
+to select and go back inside the menu.
 
 Controllers are detected automatically. The left analog stick doubles as
 the D-Pad. Inside the menu, the D-Pad/arrows move, A selects, and B goes
@@ -63,11 +68,6 @@ back; `Del`, the Guide button, or Y opens and closes it. Fast-forward runs the
 game faster while held or latched; `2` is the default Assist binding, `Tab`
 is the separate Turbo binding, and its speed (2–10x) is configurable in the
 in-game menu's **Assist** section.
-
-On Android, use the on-screen touch controls — tap the `FF` pill at the top
-of the screen to toggle the speed boost; open the menu with a long-press,
-three-finger tap, or the system Back gesture. Use the on-screen A/B buttons
-to select and go back inside the menu.
 
 Fast-forward controls, the 2–10x speed setting, and expected behavior are
 covered in [docs/fast-forward.md](docs/fast-forward.md).
