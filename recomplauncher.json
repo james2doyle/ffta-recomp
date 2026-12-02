@@ -15,10 +15,10 @@
     "program": ["FFTARecomp.exe", "FFTARecomp", "FFTARecomp.AppImage"],
     "args": ["--rom", "{input:rom}"]
   },
-  "saves": ["{install}/saves", "{local}/ffta-recomp/app/saves"],
+  "saves": ["{install}/saves", "{data}/app/saves"],
   "folders": {
     "saves": [
-      { "path": "{local}/ffta-recomp/app/saves", "if": "{local}/ffta-recomp/app/saves" },
+      { "path": "{data}/app/saves", "if": "{install}/AppRun" },
       { "path": "{install}/saves" }
     ]
   },
