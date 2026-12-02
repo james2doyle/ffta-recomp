@@ -76,7 +76,8 @@ beside your user data at:
 and runs it from there — the game stores `rom.cfg`, menu settings and
 `saves/` beside the executable, and the AppImage mount is read-only.
 Updating to a newer AppImage refreshes the game files in that directory but
-keeps your ROM pick, settings and saves.
+keeps your ROM pick, settings and saves. Started from RecompLauncher, the
+game lives in `recompdata/app` inside the launcher's game folder instead.
 
 ### Steam Deck
 
