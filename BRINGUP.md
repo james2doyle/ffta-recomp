@@ -10026,6 +10026,34 @@ Verified: `tools/check.py --only unit-cpp,unit-py --jobs 2` ALL PASS (2/2);
 the AGENTS CI link target exists; stale-term rg for the old counts/wording
 is clean; `git diff --check` clean.
 
+## 2026-12-02 — release v2.3 after PR #40 (RecompLauncher AppImage data root)
+
+PR #40 is merged on `main` at merge commit `e8884d7957ea089080dbeb3fcbb34d7474d4f49c`;
+release preparation builds from current `main` after the README-only follow-up.
+Decision: cut **v2.3**, not a v2.2 re-tag, because #40 changes shipped AppImage
+behavior and `recomplauncher.json`; latest existing release is `v2.2`.
+
+What changed for RecompLauncher: AppRun honors `RECOMPLAUNCHER_DATA` as the data
+root and unpacks/runs from `$RECOMPLAUNCHER_DATA/app`, preserving saves, ROM
+pick, settings, and keybinds across updates; without it, prior XDG/HOME behavior
+is unchanged. `recomplauncher.json` save/folder metadata points Linux saves at
+`{data}/app/saves` for AppImage installs; AppImage-root packaging includes
+`recomplauncher.json`, desktop entry, and icons. README/AppImage README mention
+`recompdata/app` under RecompLauncher.
+
+Release gate: `.venv/bin/python tools/check.py` ALL PASS (18/18), including
+unit-cpp/unit-py, android-static, stub-backend, attract
+`1EF4C118A8438CADE6E5847DC6716A7A800D157A568DECB272F2F7052EF321C1`,
+widescreen smoke, HLE audit, strict route replays, cadence, hangrepro, and
+desktop acceptance. `git diff --check` clean before release preparation.
+
+Release pipeline: `.venv/bin/python tools/publish_release.py --version v2.3
+--publish --notes-file <release-notes>` after creating/pushing `v2.3`; builds
+Linux zip, static Windows zip, Steam Deck AppImage, public Android APK,
+`SHA256SUMS-v2.3.txt`, verifies artifact guards, uploads, and publishes.
+AppImage smoke remains strict `FULLY_STATIC` with `dispatch_misses=0`,
+`interpreted_insns=0`, `healed_native=0`.
+
 ## 2026-11-23 — issue #22 first toggle: No Laws (dex l6n37oxd)
 
 RED->GREEN: `tests/unit/test_cheats.cpp` (fails on missing
