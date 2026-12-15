@@ -10167,5 +10167,5 @@ Saved and writes `config.ini [Menu] haptics_enabled = 0`. Relaunched with
 (`haptics_enabled = 1`), touched the FF pill again -> exactly one
 `haptics-sink: pulse ms=15 strength=0.50` logcat line (12:46:12.565). This
 proves the overlay row, persistence across restart, and live sink gating on
-device. Framework changes are in the gbarecompx submodule working tree (pin
-bump pending).
+device. Framework changes committed in gbarecompx `837bee7` (`main`, pushed)
+and pinned by this parent commit.
