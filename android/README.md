@@ -38,7 +38,7 @@ This repo therefore adds only a thin surface:
 | `android/game_android.toml` | Runtime-only TOML, staged to `files/variants/final_fantasy_tactics_advance/game.toml` |
 | `android/payload/mods/state.toml` | Default mod selection for fresh installs (widescreen on — see "Mods state" below) |
 | `android/{build,settings}.gradle`, `gradle.properties`, wrapper | Gradle 8.11.1 / AGP 8.10.1 project |
-| `android/app/src/main/res/…` | `app_name`, original vector launcher icon (no third-party art) |
+| `android/app/src/main/res/…` | `app_name`; adaptive + legacy PNG launcher icon derived from `recomp/launcher/app-icon.png` |
 | `CMakeLists.txt` (`if(ANDROID)`) | Target `main` instead of `FFTARecomp`; forced mods; raylib entry guards |
 | `src/main.cpp` | `mobile_prepare_process` preflight, phone run options, the NativeActivity `main` on the glue thread |
 | `tools/validate_android.sh` | Device acceptance gate (assertions + evidence pull) |

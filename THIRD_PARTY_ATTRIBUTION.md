@@ -92,30 +92,26 @@ files with recorded SHA-256s.
   console-input fallback disabled at runtime via the `tinyfd_query` probe
   (headless environments fail with a message instead of blocking on stdin).
 
-## Launch-screen box art
+## Key art (launch-screen box art and app icon)
 
-`recomp/launcher/boxart.png` (also staged beside the release binaries as
-`assets/img/boxart.png`) is the *Final Fantasy Tactics Advance* (USA) box
-art from [Justme488/3-D-Box-Art](https://github.com/Justme488/3-D-Box-Art)
-(`Nintendo - Game Boy Advance/Named_Boxarts/Final Fantasy Tactics Advance
-(USA).png`).
+`recomp/launcher/boxart.png` (also staged beside the desktop release
+binaries as `assets/img/boxart.png` and into the Android setup screen via
+the engine's `launchBoxartRes` mechanism) and
+`recomp/launcher/app-icon.png` are project-supplied key art added
+2026-12-15, replacing the retired Justme488/3-D-Box-Art USA box-art scan.
+`recomp/launcher/appimage-icon.png` is a 512x512 copy of the box art used
+for the AppImage/desktop icon; `recomp/launcher/app-icon.ico` and the
+Android `mipmap-*` launcher icons (adaptive layers + legacy densities) are
+derivatives of the app icon.
 
-- **License: none upstream.** The repository publishes no license text; the
-  README states the images were not created by its maintainer and credits
-  the EmuMovies Community. Provenance is therefore **unknown** and no
-  license can be asserted for the image.
-- **SHA-256:** `b375d9884033d55995bacc93cd8dfe34d48bfbac85d5e81fb2a9064b2f7db766`
-  (the committed file must stay byte-identical to the upstream download; no
-  re-encodes).
-- **AppImage icon:** `recomp/launcher/appimage-icon.png` is a 512x512
-  padded/resized derivative of the same box art, used only for the
-  AppImage/desktop icon.
-- **Posture decision:** this repo's default posture is "no game content in
-  this repository". Shipping retail cover art of unknown provenance is a
-  deliberate, explicitly signed-off exception (2026-10-16) made for the
-  launch screen, with the upstream credits disclosed above. Rights holders
-  who want the image removed can ask, and the launch screen degrades to its
-  text fallback when the file is absent.
+- **Provenance:** supplied by the project maintainer for FFTA Recomp
+  (2026-12-15); no upstream repository or separate third-party license is
+  claimed.
+- **Posture:** no retail box-art scan remains in the repository. The launch
+  screen still degrades to its text fallback when the box art is absent.
+- **Windows icon:** `recomp/launcher/app-icon.ico` is embedded into
+  `FFTARecomp.exe` by the CMake-generated resource script
+  (`recomp/launcher/app-icon.rc.in`).
 
 ## Oracle tooling
 

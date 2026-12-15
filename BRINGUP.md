@@ -10064,3 +10064,36 @@ game appends Cheats/No-Laws Toggle (`src/main.cpp`), mod package
 `ffta.gameplay.cheats`, reset + per-frame apply. Disarm: `0x0802D764`
 law-count loop, `0x08027640` action check. Unit `ram_dispatch` PASS.
 Docs: `docs/hacks.md`. Live battle replay -> manual QA tasks.
+
+## 2026-12-15 — key art refresh: new box art + app icon across the app
+
+- Replaced the retired Justme488/3-D-Box-Art USA scan:
+  `recomp/launcher/boxart.png` and `recomp/launcher/appimage-icon.png` are
+  now identical 512x512 PNGs converted from `boxart-min.jpeg`. The launcher
+  box art, Android setup-screen drawable (`launchBoxartRes`), desktop zip
+  staging, and AppImage/desktop icon pick up the new art through their
+  existing tracked-source paths.
+- Added the app icon (`recomp/launcher/app-icon.png`, 512x512 PNG from
+  `best-app-icon-min.png`) for the whole app:
+  - Android: adaptive icon (`mipmap-anydpi-v26/ic_launcher.xml` +
+    `mipmap-{mdpi,hdpi,xhdpi,xxhdpi,xxxhdpi}/ic_launcher_adaptive_{back,fore}.png`)
+    plus legacy `ic_launcher.png` mipmaps at 48/72/96/144/192 px; the old
+    original-vector `mipmap-anydpi/ic_launcher.xml` placeholder is removed.
+  - Windows: `recomp/launcher/app-icon.ico` (16-256 px) embedded as the
+    first icon resource via `recomp/launcher/app-icon.rc.in`; CMake enables
+    RC on WIN32 and configures an absolute-path `ffta_recomp.rc` into the
+    build dir so windres/rc.exe resolve the icon from any build directory.
+  - Attribution/docs: THIRD_PARTY_ATTRIBUTION.md key-art section,
+    android/README.md resource row, and AGENTS.md launcher note updated.
+- Verified (cmake 4.5.1): `python3 build.py --jobs 16` DONE in 83.9s —
+  cold framework + host builds, 63,156-unit regen, 837-function BIOS,
+  strict 2400-frame smoke `FULLY_STATIC` (`dispatch_misses=0`,
+  `interpreted_insns=0`, `healed_native=0`); staged
+  `build/assets/img/boxart.png` byte-matches the new art;
+  `tools/make_release.py --version verify-art --no-strip --clean` stages the
+  new box art in the zip; minimal MinGW CMake RC project built `rc_test.exe`
+  with `.rsrc` (and rendered RC compiles via `x86_64-w64-mingw32-windres`);
+  `.venv/bin/python tools/check.py --only unit-cpp,unit-py,android-static`
+  ALL PASS (3/3); `--fast` passes 7/8 (only `savecheck` fails because the
+  local-only `saves/regress/skyemu_20261007.sav` fixture is absent); attract
+  `1EF4C118…` unchanged; `git diff --check` clean.

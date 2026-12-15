@@ -1,5 +1,9 @@
 cmake_minimum_required(VERSION 3.20)
 project(FFTARecomp C CXX)
+if(WIN32)
+    # The Windows executable embeds recomp/launcher/app-icon.ico below.
+    enable_language(RC)
+endif()
 
 # clang-tidy reads this (gbarecompx/tools/check_clang_tidy.sh); harmless to
 # always write.
@@ -176,6 +180,24 @@ if(NOT ANDROID AND EXISTS "${FFTA_PRELOADED_MODS}/packages")
             "${FFTA_PRELOADED_MODS}"
             "$<TARGET_FILE_DIR:${FFTA_TARGET}>/mods"
         COMMENT "Preloading the FFTA mod catalog")
+endif()
+
+# Windows executable icon: embed recomp/launcher/app-icon.ico as the first
+# icon resource (Explorer/taskbar use it). configure_file resolves the .ico
+# path to an absolute one because windres/rc.exe search relative resource
+# paths from the build directory, not the .rc file's directory.
+if(WIN32)
+    set(FFTA_APP_ICON_ICO
+        "${CMAKE_CURRENT_SOURCE_DIR}/recomp/launcher/app-icon.ico")
+    file(TO_NATIVE_PATH "${FFTA_APP_ICON_ICO}" FFTA_APP_ICON_ICO_NATIVE)
+    configure_file(
+        "${CMAKE_CURRENT_SOURCE_DIR}/recomp/launcher/app-icon.rc.in"
+        "${CMAKE_CURRENT_BINARY_DIR}/ffta_recomp.rc"
+        @ONLY)
+    target_sources(${FFTA_TARGET} PRIVATE
+        "${CMAKE_CURRENT_BINARY_DIR}/ffta_recomp.rc")
+    set_property(SOURCE "${CMAKE_CURRENT_BINARY_DIR}/ffta_recomp.rc"
+        APPEND PROPERTY OBJECT_DEPENDS "${FFTA_APP_ICON_ICO}")
 endif()
 
 # Ship the launcher box art beside the executable (raygui launcher loads

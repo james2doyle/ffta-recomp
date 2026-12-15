@@ -220,10 +220,12 @@ dialogs on every platform (console fallback disabled via the
 `asset_picker` dialog loop ungated (Win32 impls replaced with tinyfd);
 `force_pick` fixes Select ROM silently no-op'ing on a valid cache.
 Settings live only in the in-game menu; `--rom`/`--bios`/`--no-window`/
-`--frames`/`--load-state`/`--tcp` skip the screen. Box art: Justme488 USA
-cover (license unknown, sign-off given 2026-10-16; URL + SHA-256 +
-EmuMovies credits in `THIRD_PARTY_ATTRIBUTION.md`), staged beside the exe
-as `assets/img/boxart.png` (dev: CMake `stage_boxart`; release: packager).
+`--frames`/`--load-state`/`--tcp` skip the screen. Box art: project key
+art (replaced the retired Justme488 USA cover 2026-12-15; attribution in
+`THIRD_PARTY_ATTRIBUTION.md`), staged beside the exe as
+`assets/img/boxart.png` (dev: CMake `stage_boxart`; release: packager);
+app icon in `recomp/launcher/app-icon.{png,ico}` (Android mipmaps + the
+Windows executable resource).
 Attract golden unchanged throughout (`1EF4C118…`).
 
 **Repoint (was the remaining launcher-track item — done 2026-10-18):** the
