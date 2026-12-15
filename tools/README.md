@@ -52,7 +52,7 @@ entry, not the play entry. For when-to-run-what (workflows, gates, CI), see
 | `android_static_check.py` | Device-free Android checks: identity pins, payload contract, launcher icon/boxart wiring, hygiene (CI tier 1) |
 | `android_apk_check.py` | APK content guard for built APKs (`--expect public/private`) |
 | `validate_android.sh` | On-device acceptance gate: install → launch → assertions → evidence |
-| `android_press_test.py`, `android_lifecycle_test.py`, `android_touch_test.py`, `android_trace_replay.py`, `android_pill_test.py` | On-device gates (press, suspend/kill/relaunch, touch pad, trace replay, touch-pill) — see [android/README.md](../android/README.md) § Device gate |
+| `android_press_test.py`, `android_lifecycle_test.py`, `android_touch_test.py`, `android_trace_replay.py`, `android_pill_test.py` | On-device gates (press, suspend/kill/relaunch, touch pad, trace replay, touch-pill) and UI-driving recipes — see [android/README.md](../android/README.md) § Run + verify on device / § Driving the device UI |
 
 ## Specialized probes
 

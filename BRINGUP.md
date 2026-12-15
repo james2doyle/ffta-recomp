@@ -10126,3 +10126,46 @@ Docs: `docs/hacks.md`. Live battle replay -> manual QA tasks.
 - Verified: `tools/android_static_check.py` 28/28 PASS;
   `check.py --only unit-py,android-static` ALL PASS (2/2); `py_compile`
   and `git diff --check` clean.
+
+## 2026-12-15 — issue #33: Haptics on/off toggle in the overlay menu
+
+Issue body was empty; user chose toggle-only scope. Framework-side setting:
+`MenuSettings::haptics_enabled` (default true; `config.ini [Menu]
+haptics_enabled`, alias `haptics`), persisted by the existing apply hook.
+`Input` gains `haptics_enabled()` / `set_haptics_enabled(bool)`;
+`RaylibBackend::InputImpl` honors it in `rumble()` and `haptic_pulse()`, so
+`host_primary_haptic`, `host_haptic_pulse`, and `host_gamepad_rumble` all
+go silent live when off. `HostWindow` exposes the seed/getter; runtime.cpp
+applies the saved value after open and persists the row. `HostMenu` adds a
+`Controls` section after Assist with a `Haptics` Toggle row (sections stay
+within the kMaxSections=8 bound alongside the game's Cheats section).
+
+Tests: menu_settings round-trip; host_menu seeding/toggle/persist row;
+window_backend_dispatch and backend_v2_types double/contract updates;
+primary_haptic master-switch gate; host_window closed/delegation; menu
+engine Controls-title pins. Docs: `gbarecompx/docs/HAPTICS.md` (User setting
+Live + Settings section), `android/README.md` (incl. § Driving the device
+UI: adb keyevents for the overlay, observe-TCP touch injection, external
+runtime-log path fix), `reference/dev-gotchas.md`, `tools/README.md`,
+`gbarecompx/README.md`.
+
+Verified: gbarecompx stub build + ctest 89/89 PASS; raylib-ON selected V2
+menu/haptic/host tests PASS; `tools/check.py --only
+unit-cpp,unit-py,raylib-backend,stub-backend,raylib-compile` 5/5 PASS;
+FFTARecomp builds.
+
+**Device QA (2026-12-15, M2102K1AC / Android 14 API 34, arm64-v8a):**
+`build_apk.py --jobs 16` built `final_fantasy_tactics_advance-2.3-2-g804ce2f-
+debug-PRIVATE-rom-included.apk` (39.7 MiB), APK content guard 8/8, boot gate
+GATE PASSED; re-gated after the QA session with `validate_android.sh
+--no-install` — 6/6 checks PASS, crash buffer clean, no miss frag/coverage.
+Overlay QA via adb keyevents + screenshots: Controls section renders after
+Assist, Controls -> Haptics shows On by default; toggling Off shows Off +
+Saved and writes `config.ini [Menu] haptics_enabled = 0`. Relaunched with
+`--tcp-observe 19888` (persisted setting retained); a touch on the FF pill
+(host_haptic_pulse) produced 0 `haptics-sink` lines. Toggled back On
+(`haptics_enabled = 1`), touched the FF pill again -> exactly one
+`haptics-sink: pulse ms=15 strength=0.50` logcat line (12:46:12.565). This
+proves the overlay row, persistence across restart, and live sink gating on
+device. Framework changes are in the gbarecompx submodule working tree (pin
+bump pending).

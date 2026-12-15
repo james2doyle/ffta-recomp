@@ -10,8 +10,10 @@ on-device gates 2026-10-09 on a Xiaomi M2102K1AC / Poco X3 Pro (Android
 abandon-close → frames advance), and the suspend/kill/relaunch lifecycle
 (`tools/android_lifecycle_test.py`, 15/15 — marker survives `force-stop`,
 auto-resume at the exact frame). adb-synthesized **taps are OS-filtered on
-this ROM** (swipes pass) — press flows are driven through the observe TCP
-(`set_keyinput`), not `input tap`. Working reference for the Android
+this ROM** (swipes pass); **keyevents do drive the host overlay** (Back
+opens it; arrows + X/Z navigate — § Driving the device UI), while press and
+touch flows are driven through the observe TCP (`set_keyinput`,
+`touch_down`/`touch_up`), not `input tap`. Working reference for the Android
 target — moved here from the repo root (2026-10-09; previously
 `ANDROID.md`); `BRINGUP.md` keeps the dated decision log and
 `reference/dev-gotchas.md` § Android device forensics has the on-device
@@ -219,11 +221,63 @@ Manual equivalents:
 adb install -r android/app/build/outputs/apk/debug/*PRIVATE*.apk
 adb shell am start -n org.gbarecomp.fftarecomp/org.gbarecomp.GbaSetupActivity \
   --ez org.gbarecomp.extra.AUTOSTART true
-adb shell run-as org.gbarecomp.fftarecomp cat files/android-runtime.log
+adb shell cat /sdcard/Android/data/org.gbarecomp.fftarecomp/files/logs/android-runtime.log
 ```
+
+(The runtime log lives in the user-visible external `logs/` dir; the
+app-private `files/android-runtime.log` path is only the fallback.)
 
 For TCP debugging: `adb forward tcp:19888 tcp:19888` plus `--tcp-observe
 19888` in `files/debug-args.txt`.
+
+### Driving the device UI (adb + observe TCP)
+
+Verified recipe on the Android 14 test device (M2102K1AC) for driving the
+overlay menu and checking settings/haptics without a controller or touch
+hardware:
+
+**Overlay menu via adb keyevents.** These reach the host overlay and are
+reliable (send adb input commands **serially** — parallel `input` invocations
+interleave/reorder events):
+
+| Key | Action |
+|---|---|
+| `adb shell input keyevent KEYCODE_BACK` | Open the overlay when closed; close it when open |
+| `adb shell input keyevent KEYCODE_DPAD_DOWN` / `KEYCODE_DPAD_UP` | Move the section/row selection (wraps) |
+| `adb shell input keyevent KEYCODE_X` | GBA A — enter section / toggle / activate (default binding) |
+| `adb shell input keyevent KEYCODE_Z` | GBA B — leave section / close (default binding) |
+
+Fresh opens start on **Display**; FFTA's sections are `Display, Graphics,
+Audio, Save states, Assist, Controls, Cheats`, so **Controls** is five
+`KEYCODE_DPAD_DOWN` presses away and its `Haptics` row is the only row.
+Screenshot any step with `adb exec-out screencap -p > /tmp/overlay.png`
+(landscape 3200x1440 on this device even though `wm size` reports the
+natural 1440x3200). Note that observe TCP `set_keyinput` feeds **guest**
+KEYINPUT only — it does not navigate the host overlay; use keyevents or
+overlay pointer touch for that.
+
+**Touch injection and the FF pill via `--tcp-observe`.** Because adb `input
+tap` is OS-filtered on this ROM, inject touches through the observe server:
+stage one-shot `--tcp-observe 19888` in `files/debug-args.txt`, force-stop,
+relaunch via AUTOSTART, `adb forward tcp:19888 tcp:19888`, then read live
+geometry from `touch_status` (`drawable`, `px_per_mm`, `insets`) and send
+`touch_down` / `touch_up` with `space="drawable"`. Keep holds under 450 ms
+unless you intend the long-press overlay gesture (see
+`tools/android_pill_test.py` for the exact pill geometry and down/up
+sequence). The injected events bypass OS touch filtering.
+
+**Haptics / settings check.** Menu changes write immediately to the
+app-private `files/config.ini` (`[Menu] haptics_enabled = 0|1`,
+`audio_enabled`, `state_slot`, etc.); verify with
+`adb shell run-as org.gbarecomp.fftarecomp cat files/config.ini`. On the
+Android build the platform haptic sink logs one `haptics-sink: pulse ms=N
+strength=S` logcat line per pulse (census bounded to the first 8 per
+process, so `adb logcat -c` first and expect at most one line per probe).
+The FF pill's `host_haptic_pulse(15, 0.5)` is a quick trigger:
+`touch_down`/`touch_up` at the pill center produces the line only while
+`Controls → Haptics` is On; with it Off the same touch produces zero
+`haptics-sink` lines. The setting persists across `am force-stop` /
+relaunch and is re-applied at boot.
 
 ## The Android pre-boot surface
 
@@ -481,7 +535,9 @@ the two damage-apply seams authorize the pulse, and every damage-number popup
 fires its own 120 ms pulse (rate-limited to 8 guest frames so rapid multi-hits
 collapse; strength follows the displayed number). A 2400-frame grace fallback
 covers popup-less paths. Long Totema summons buzz on each of their numbers;
-heals and misses stay silent. The haptics setting (Phase 5) is not wired.
+heals and misses stay silent. The overlay menu's **Controls → Haptics** toggle
+silences all host pulses live and persists in `config.ini` `[Menu]
+haptics_enabled` (default on; issue #33).
 Contract and platform details: [`gbarecompx/docs/HAPTICS.md`](../gbarecompx/docs/HAPTICS.md).
 
 ## Known behavior

@@ -237,6 +237,16 @@ access, which is enough:
   `savestate_save` queues for "the next present", so on a stalled guest it
   never completes and WEDGES the server — probe read-only
   (`tools/hangprobe.py`) instead.
+- **Driving the overlay/UI over adb:** adb-synthesized taps are OS-filtered
+  on the MIUI/HyperOS test ROM, but keyevents reach the host overlay:
+  `KEYCODE_BACK` opens/closes it, `KEYCODE_DPAD_UP/DOWN` move, `KEYCODE_X`
+  = GBA A (confirm/toggle), `KEYCODE_Z` = GBA B (back/close). Send adb
+  input commands serially (parallel `input` calls interleave). Observe
+  `set_keyinput` drives guest KEYINPUT only, not the host overlay; use
+  observe `touch_down`/`touch_up` in drawable coordinates for touch. Full
+  recipe (pill geometry, screenshots, `haptics-sink` logcat probe,
+  `run-as cat files/config.ini`) lives in `android/README.md` § Driving
+  the device UI.
 - Miss proposals on device: live journaling needs `GBARECOMP_MISS_FRAG`
   (FFTA sets it in `src/main.cpp` `on_mobile`); the exit-time report never
   runs on a hung/killed session.
