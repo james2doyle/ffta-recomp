@@ -174,7 +174,9 @@ def step_preflight(skip_stale=False, installing=True):
     ndk = Path(sdk) / "ndk"
     if not ndk.is_dir() or not any(ndk.iterdir()):
         die(f"no NDK under {ndk}",
-            hint="install an NDK via sdkmanager (android/README.md)")
+            hint="install NDK 28.2.13676358 via sdkmanager "
+                 "(android/README.md § Build); set ANDROID_HOME if the SDK "
+                 "lives in a user-writable root")
     if "ANDROID_HOME" not in os.environ:
         os.environ["ANDROID_HOME"] = sdk
         details.append(f"SDK {sdk} (exported ANDROID_HOME)")
@@ -366,7 +368,14 @@ def step_install_gate(apk, gate):
                  "and accept the USB debugging prompt")
     r = run(["adb", "install", "-r", str(apk)], timeout=600)
     if r.returncode != 0:
-        die("adb install failed", hint=tail(r))
+        out = tail(r)
+        hint = out
+        if "INSTALL_FAILED_UPDATE_INCOMPATIBLE" in out:
+            hint = (out + "\nthe installed APK is signed with a different "
+                    "key: back up external saves/states, `adb uninstall "
+                    f"{PACKAGE}`, then reinstall (or sign with the same "
+                    "-PgbaKeystore)")
+        die("adb install failed", hint=hint)
     detail = f"installed {apk.name}"
     if gate:
         r = run([str(REPO / "tools/validate_android.sh"),

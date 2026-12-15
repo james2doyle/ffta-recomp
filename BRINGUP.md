@@ -10097,3 +10097,32 @@ Docs: `docs/hacks.md`. Live battle replay -> manual QA tasks.
   ALL PASS (3/3); `--fast` passes 7/8 (only `savecheck` fails because the
   local-only `saves/regress/skyemu_20261007.sav` fixture is absent); attract
   `1EF4C118…` unchanged; `git diff --check` clean.
+
+## 2026-12-15 — Android SDK setup + APK build/install (v2.3-1-g71bf5cb)
+
+- Host `/opt/android-sdk` was root-owned and lacked platform 35, build-tools
+  35, CMake 3.30.3 and NDK 28.2.13676358; installed them into user-writable
+  `$HOME/Android/Sdk` via `sdkmanager --sdk_root=...` (platform-tools
+  symlinked from `/opt`). `build_apk.py --jobs 16` then built the private
+  arm64 APK (39.7 MiB), guard `android-apk` 8/8 PASS.
+- `adb install -r` failed `INSTALL_FAILED_UPDATE_INCOMPATIBLE`: the
+  device's prior `2.1-11-g3da85fe` APK was signed with another machine's
+  debug key. Backed up external files + internal `files/` tar, uninstalled,
+  installed `2.3-1-g71bf5cb`, restored `rom.cfg`/`bios.cfg`/`config.ini`
+  and external `saves/`/`states/`; `tools/validate_android.sh --no-install`
+  GATE PASSED 6/6 (`cpu_backend=static-recompiled`, no misses or crashes).
+- Follow-up (not fixed in this docs/scripts pass): with a genuinely wiped
+  install (no `rom.cfg`), the private build lands on the desktop launch
+  screen and its ROM picker has no Android backend — `src/main.cpp` erases
+  `--no-launcher` under `GBAGAME_BUNDLED_ROM`, leaving the raygui skip
+  without a ready cached ROM. Restoring the old internal sidecars masked it
+  for the gate.
+- Docs/scripts: `android/README.md` (user-writable SDK package install,
+  per-machine debug-key/uninstall data backup, fresh-install quirk);
+  `build_apk.py` (signature-mismatch and NDK hints);
+  `tools/android_static_check.py` (launcher icon adaptive/legacy asset
+  check, removed a duplicate `check_launch_screen_skip_classification`
+  definition); `tests/README.md` + `tools/README.md` descriptions updated.
+- Verified: `tools/android_static_check.py` 28/28 PASS;
+  `check.py --only unit-py,android-static` ALL PASS (2/2); `py_compile`
+  and `git diff --check` clean.

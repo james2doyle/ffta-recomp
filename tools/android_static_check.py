@@ -861,24 +861,28 @@ def check_boxart_drawable_wiring():
          "recomp/launcher/boxart.png missing (the tracked boxart source)")
 
 
-def check_launch_screen_skip_classification():
-    """src/main.cpp must classify the MUTATED args vector — the Android
-    native entry's argv is raylib's synthetic {"raylib"}, invisible to
-    appended flags; classifying the raw argv made the launch screen
-    un-skippable on Android (2026-10-16 device finding)."""
-    main_cpp = read_text("src/main.cpp")
-    need("launcher_should_skip_screen(args)" in main_cpp,
-         "src/main.cpp must classify the mutated args vector "
-         "(launcher_should_skip_screen(args)), not the raw argv")
-    need("launcher_should_skip_screen(argc" not in main_cpp,
-         "src/main.cpp must not classify the raw argv (invisible on Android)")
-    need("launcher_wants_screen(args)" in main_cpp,
-         "src/main.cpp must honor an explicit --launcher force "
-         "(launcher_wants_screen(args))")
-
-
-    need((REPO / "recomp/launcher/boxart.png").is_file(),
-         "recomp/launcher/boxart.png missing (the tracked boxart source)")
+def check_launcher_icon_wiring():
+    """The launcher icon must be the adaptive + legacy PNG mipmap set
+    derived from recomp/launcher/app-icon.png (the retired vector
+    placeholder must not return)."""
+    need((REPO / "recomp/launcher/app-icon.png").is_file(),
+         "recomp/launcher/app-icon.png missing (the tracked app-icon source)")
+    res = REPO / "android/app/src/main/res"
+    adaptive = res / "mipmap-anydpi-v26/ic_launcher.xml"
+    need(adaptive.is_file(),
+         "mipmap-anydpi-v26/ic_launcher.xml missing (adaptive launcher icon)")
+    if adaptive.is_file():
+        text = adaptive.read_text(encoding="utf-8")
+        need("@mipmap/ic_launcher_adaptive_back" in text and
+             "@mipmap/ic_launcher_adaptive_fore" in text,
+             "adaptive icon must reference the back/fore mipmap layers")
+    need(not (res / "mipmap-anydpi/ic_launcher.xml").exists(),
+         "retired vector placeholder res/mipmap-anydpi/ic_launcher.xml is back")
+    for density in ("mdpi", "hdpi", "xhdpi", "xxhdpi", "xxxhdpi"):
+        for name in ("ic_launcher.png", "ic_launcher_adaptive_back.png",
+                     "ic_launcher_adaptive_fore.png"):
+            path = res / f"mipmap-{density}" / name
+            need(path.is_file(), "%s missing" % path.relative_to(REPO))
 
 
 def check_launch_screen_skip_classification():
@@ -940,6 +944,8 @@ CHECKS = [
      check_gate_usage),
     ("identity: launch-screen box art staged as a drawable",
      check_boxart_drawable_wiring),
+    ("identity: launcher icon assets (adaptive + legacy PNG mipmaps)",
+     check_launcher_icon_wiring),
     ("android: launch-screen skip classification uses the mutated args "
      "vector", check_launch_screen_skip_classification),
 ]

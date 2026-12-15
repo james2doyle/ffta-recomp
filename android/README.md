@@ -126,16 +126,29 @@ python3 build_apk.py --abi x86_64        # emulator build
 The prerequisites below are what its preflight checks. The manual route
 follows.
 
-Prerequisites (this machine): JDK 21 (`/usr/lib/jvm/java-21-openjdk` — the
-default JDK 27 is too new for Gradle 8.11.1), Android SDK at
-`/opt/android-sdk` (platform 35, build-tools 35, cmake 3.30.3, NDK
-28.2.13676358), `adb`, and the `gbarecompx` framework checkout (the Android
-scaffold base since Phase 4f; the Gradle project picks it up automatically
-when the directory exists).
+Prerequisites: JDK 21 (`/usr/lib/jvm/java-21-openjdk` — the default JDK 27
+is too new for Gradle 8.11.1), an Android SDK with platform 35, build-tools
+35, CMake 3.30.3, and NDK 28.2.13676358, `adb`, and the `gbarecompx`
+framework checkout (the Android scaffold base since Phase 4f; the Gradle
+project picks it up automatically when the directory exists). `build_apk.py`
+honors `ANDROID_HOME` / `ANDROID_SDK_ROOT`, else discovers
+`~/Android/Sdk` or `/opt/android-sdk`.
+
+If the SDK root is read-only or missing packages, install them into a
+user-writable root and point `ANDROID_HOME` at it (the stock `sdkmanager`
+accepts `--sdk_root`):
+
+```sh
+mkdir -p "$HOME/Android/Sdk"
+sdkmanager --sdk_root="$HOME/Android/Sdk" \
+  "platforms;android-35" "build-tools;35.0.0" \
+  "cmake;3.30.3" "ndk;28.2.13676358"
+```
 
 ```sh
 cd android
-export JAVA_HOME=/usr/lib/jvm/java-21-openjdk ANDROID_HOME=/opt/android-sdk
+export JAVA_HOME=/usr/lib/jvm/java-21-openjdk
+export ANDROID_HOME="${ANDROID_HOME:-$HOME/Android/Sdk}"  # or /opt/android-sdk
 # Private test build (ROM embedded; arm64 only for speed; the -PprivateRom
 # path resolves relative to android/app, hence ../../; the BIOS is staged
 # from the committed bios/ dir by payloadDirs, not a private flag):
@@ -154,6 +167,12 @@ Gradle/adb directly as above. `sdkmanager` exits 1 after successfully
 unzipping an NDK when a root-owned `emulator/package.xml` blocks its legacy
 XML rewrite — harmless.
 
+Known quirk (2026-12-15): a private build wiped clean (`adb uninstall`)
+has no `files/rom.cfg`; `src/main.cpp`'s `GBAGAME_BUNDLED_ROM` branch drops
+`--no-launcher`, so the desktop launch screen appears on first boot and its
+ROM picker fails on Android. Restore `files/rom.cfg`/`bios.cfg` around a
+wipe/reinstall until that boot branch is fixed (see `BRINGUP.md`).
+
 **Release artifact** (issue #3): `tools/make_release.py --apk` builds this
 public path itself — preflight via `build_apk.py`, a **clean repackage**
 (`android/app/build` removed first; native objects under `android/app/.cxx`
@@ -169,8 +188,16 @@ builds embed the ROM and are never committed) with a `MANIFEST.txt` and
 `SHA256SUMS.txt` naming each build's base; public release baselines live in
 `release-stage/`. Archive the outgoing build before a base swap (the Phase 4f
 raylib/NativeActivity move keeps the pre-4f build there), so device behavior
-can be compared side by side. All builds share the debug key, so
-`adb install -r` swaps them in place with saves preserved.
+can be compared side by side. Builds signed with the same debug keystore
+swap in place with `adb install -r` and preserve saves. The debug key is
+per-machine (`~/.android/debug.keystore` or
+`~/.config/.android/debug.keystore`): an APK from another machine or a
+fresh keystore fails with `INSTALL_FAILED_UPDATE_INCOMPATIBLE`. Back up the
+player data first
+(`/sdcard/Android/data/org.gbarecomp.fftarecomp/files/{saves,states}` and,
+via `adb shell run-as`, `files/{rom.cfg,bios.cfg,config.ini}`), then
+`adb uninstall org.gbarecomp.fftarecomp` and install; a shared
+`-PgbaKeystore` avoids the uninstall for release-signed builds.
 
 ## Run + verify on device
 

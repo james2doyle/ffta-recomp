@@ -392,10 +392,11 @@ GBARECOMP_INPUT_REPLAY=logs/playthrough.csv ./build/FFTARecomp ...` — expect
   `android-static`; CI tier 1) — identity/pin consistency across
   `android/app/build.gradle` / `game_android.toml` / `game.toml` (including
   the optional `.sav` setup-import wiring, issue #20), the mods
-  payload contract (`state.toml` keeps widescreen enabled), tracked-file
-  hygiene, and a fake-`adb` self-test of the device gate script (clean run
-  passes; SELF-HEAL / missing-log / crash / setup-still-resumed runs fail).
-  No SDK or device needed; guide: `android/README.md`.
+  payload contract (`state.toml` keeps widescreen enabled), launcher icon
+  and box-art asset wiring, tracked-file hygiene, and a fake-`adb` self-test
+  of the device gate script (clean run passes; SELF-HEAL / missing-log /
+  crash / setup-still-resumed runs fail). No SDK or device needed; guide:
+  `android/README.md`.
 - **Android APK content guard:** `tools/android_apk_check.py` (opt-in:
   `check.py --only android-apk`; needs a built APK) — the packaged payload
   must byte-match the staging sources, private embeds are hash-checked
