@@ -10193,3 +10193,36 @@ retroactively (`release-stage/notes-v2.4.md`) and attached via
 this terminal: the `PYTHON` env var corrupts `sys.executable` (run with
 `env -u PYTHON`), and the NDK lives under `~/Android/Sdk`, not
 `$ANDROID_HOME=/opt/android-sdk`.
+
+## 2026-12-16 — release v2.4.1: APK signing-key fix (install-over-v2.3)
+
+**Symptom**: the v2.4 APK would not install over v2.3
+(`INSTALL_FAILED_UPDATE_INCOMPATIBLE`). Root cause, from the certificates:
+v2.3 was signed with the release key (V2 SHA-256 `365e6e5d…a766`, the key
+in the maintainer's `release.jks`), while v2.4 was signed with this
+machine's local debug key (`~/.config/.android/debug.keystore`,
+`215f2cd6…af6`). `tools/make_release.py --apk` called
+`:app:assembleDebug` with no `gbaKeystore`, so the engine fell back to the
+debug key — and nothing verified the artifact's signer.
+
+**Fix** (`tools/make_release.py`): `android_signing_config()` resolves the
+release key exactly like the engine Gradle template (CLI `--keystore`
+family, then `GBARECOMP_KEYSTORE*`, then the gitignored
+`android/signing.local.properties` / its `signingProperties` pointer),
+`stage_apk` now **requires** a configured key (no more silent debug
+fallback), passes it as `-PgbaKeystore*`, and verifies the built APK's V2
+certificate against the keystore (`apksigner` vs `keytool` SHA-256) before
+staging. This machine's `android/signing.local.properties` points at the
+repo-root `release.jks` (the v2.3 key). Docs updated: `docs/README.md`
+§ Releasing, `tools/README.md`, `android/README.md`, `AGENTS.md` status.
+
+**Verification**: `stage_apk('v2.4.1')` built a public-guarded APK with
+`versionName=2.4.1` and signer `365e6e5d…a766` (matches v2.3); `adb
+install -r` over the Odin3's installed v2.3 succeeded and the package now
+reports `versionName=2.4.1` (in-place upgrade, app data preserved).
+Users who installed the mis-signed v2.4 must uninstall it once (its key
+matches neither v2.3 nor v2.4.1); v2.4.1 installs over v2.3 directly.
+
+**Release**: v2.4.1 (tag at this commit) — all four artifacts rebuilt and
+published via `tools/publish_release.py --version v2.4.1 --publish`; the
+APK is the release-signed one.

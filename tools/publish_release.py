@@ -189,6 +189,22 @@ def verify_apk(path):
              "--expect", "public"], cwd=REPO)
     if r.returncode != 0:
         die(f"{path.name}: android_apk_check --expect public failed")
+    # Signing-identity gate (the v2.4 miss): a public APK must carry the
+    # configured release certificate. --upload-only runs may happen on a
+    # machine without the key, so a missing config warns; a CONFIGURED key
+    # that does not match is always fatal.
+    signing = mr.android_signing_config()
+    if signing is None:
+        print(f"publish: WARNING: no release signing key configured; "
+              f"{path.name}'s signer was NOT verified", flush=True)
+        return
+    actual = mr.apk_signer_sha256(path)
+    expected = mr.keystore_signer_sha256(signing)
+    if actual != expected:
+        die(f"{path.name}: signed with the wrong key ({actual})",
+            hint=f"expected the release certificate {expected} "
+                 f"({Path(signing['store_file']).name})")
+    print(f"publish: {path.name} signer {actual[:16]}… verified", flush=True)
 
 
 def verify(paths, version):

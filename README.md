@@ -99,8 +99,8 @@ need to be installed.
 - **Windows:** extract the zip anywhere writable and run `FFTARecomp.exe`.
 - **Steam Deck / SteamOS:** mark the AppImage executable (`chmod +x`) and
   run it from Desktop Mode, or add it as a non-Steam game.
-- **Android:** sideload the APK (it is debug-signed, so allow installation
-  from your browser or file manager) and open the app.
+- **Android:** sideload the APK (allow installation from your browser or
+  file manager) and open the app.
 
 ### Pick your ROM
 

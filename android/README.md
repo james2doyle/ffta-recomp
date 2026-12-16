@@ -72,7 +72,8 @@ runtime args can only arrive via an app-private `debug-args.txt` (adb
 - **Mods** runtime is built in (the widescreen feature installs through the
   trusted-plugin lifecycle); the catalog and a default `state.toml` are staged
   into the payload.
-- **Testing** via private ROM-embedded APKs (`-PprivateRom`): debug-signed,
+- **Testing** via private ROM-embedded APKs (`-PprivateRom`): signed with
+  the configured release key (or the debug key when none is configured),
   auto-named `…-PRIVATE-rom-included.apk`, never committed or distributed
   (`.gitignore` covers `*.apk`). Public builds import the ROM through the
   phone UI with a SHA-1 pin; the launch BIOS is the bundled clean-room
@@ -181,8 +182,14 @@ public path itself — preflight via `build_apk.py`, a **clean repackage**
 survive, so incremental-repackage slack can never strand bytes in the zip —
 the junk class the APK guard's packaging-sanity check rejects), then the
 [`tools/android_apk_check.py`](../tools/android_apk_check.py) gate with
-`--expect public` before staging `release-stage/FFTARecomp-<version>-android-arm64-v8a.apk`
-(debug-signed; the release-key decision is tracked on issue #3).
+`--expect public` before staging `release-stage/FFTARecomp-<version>-android-arm64-v8a.apk`.
+The APK is **release-signed**: `make_release.py --apk` resolves the key from
+`--keystore`/CLI, `GBARECOMP_KEYSTORE*`, or the gitignored
+`android/signing.local.properties` (`storeFile` / `storePassword` /
+`keyAlias` / `keyPassword`), passes it to Gradle as `-PgbaKeystore`, and
+verifies the built APK's V2 certificate against that keystore. No key is a
+hard error — the old silent debug-key fallback is how v2.4 shipped
+uninstallable over v2.3.
 
 **APK archive (device A/B comparisons)**: outgoing builds are kept under
 `android/artifacts/apk-archive/` (gitignored, like every APK output — private
@@ -588,8 +595,9 @@ Contract and platform details: [`gbarecompx/docs/HAPTICS.md`](../gbarecompx/docs
 
 ## Deferred (do later, in rough order)
 
-1. Release signing key: the public APK is still debug-signed
-   (`gbaKeystore` vs debug decision).
+1. ~~Release signing key: the public APK is still debug-signed
+   (`gbaKeystore` vs debug decision).~~ Done 2026-12-16: v2.4.1 is
+   release-signed with the v2.3 key and installs over v2.3.
 2. Touch-first input scheme (the engine's virtual pad is the v1 control).
 3. Perf/size pass (first build only measured qualitatively).
 4. Upstream note: mods-state default persistence on launcher-less runs.

@@ -136,7 +136,12 @@ container), re-verifies each artifact's guard, writes
 `SHA256SUMS-vX.Y.txt`, attaches the notes from
 `release-stage/notes-vX.Y.md` (or `--notes-file`), and uploads everything
 to the tag's draft. The artifacts are ROM-less production builds: players
-pick their own dump in the launcher. `workflow_dispatch` on the tag
+pick their own dump in the launcher. The APK is release-signed: configure
+`android/signing.local.properties` (or `GBARECOMP_KEYSTORE*` /
+`--keystore`) with the release key first — `make_release.py --apk` refuses
+to build without one and verifies the APK certificate against the
+keystore, so an update can never silently ship under a different key.
+`workflow_dispatch` on the tag
 workflow prepares the draft for an existing tag as a recovery path.
 
 ## Manual build route

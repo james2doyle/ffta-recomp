@@ -155,10 +155,12 @@ cross-prefix + compat machinery: `tools/make_release.py`,
 stack-probe elision, toml++ fetch timing, overlay PATH quoting. All gates
 green; no release cut.
 (`tools/publish_release.py`); the tag workflow is GitHub-hosted and
-ROM-free — it only creates the draft release shell. Remaining:
+ROM-free — it only creates the draft release shell. The public APK is
+release-signed with the v2.3 key (`android/signing.local.properties` →
+`release.jks`; `make_release.py --apk` refuses to build without a
+configured key and verifies the APK certificate against it). Remaining:
 offline-push re-trial (gated on an interior-split policy), f6000+ contact
-sheet, APK release-signing key
-(`gbaKeystore` vs debug — still debug-signed). History, evidence,
+sheet. History, evidence,
 crash playbooks: `BRINGUP.md`.
 
 ### CI, test ownership, and controller input (2026-10-17, complete)

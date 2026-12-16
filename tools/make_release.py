@@ -52,13 +52,14 @@ the portable zip shares the AppImage's SteamOS-compatible glibc floor.
 
 Output (release-stage/, gitignored):
   FFTARecomp-<version>-linux-x64.zip    deterministic portable zip
-  FFTARecomp-<version>-android-arm64-v8a.apk     (--apk; ROM-less, debug-signed)
+  FFTARecomp-<version>-android-arm64-v8a.apk     (--apk; ROM-less, release-signed)
 
 The last stdout line is "release: <name> sha1=<sha1> ..." for check.py.
 """
 import argparse
 import hashlib
 import os
+import re
 import shutil
 import stat
 import subprocess
@@ -71,6 +72,7 @@ REPO = Path(__file__).resolve().parents[1]
 BUILD = REPO / "build"
 BINARY = BUILD / "FFTARecomp"
 OUT_DIR = REPO / "release-stage"
+SIGNING_LOCAL = REPO / "android/signing.local.properties"
 
 ROM_SHA1 = "4ac05441f4de70a4ec3dd932116346c61b8783d9"
 EMIBIOS_SHA1 = "0c0d404d16c6b55b3071aba714f82077da132f14"
@@ -352,6 +354,139 @@ def sha1_file(path):
     return h.hexdigest()
 
 
+def read_properties(path):
+    """Minimal .properties reader (key=value / key: value, # ! comments)."""
+    props = {}
+    for raw in Path(path).read_text(encoding="utf-8").splitlines():
+        line = raw.strip()
+        if not line or line.startswith(("#", "!")):
+            continue
+        for sep in ("=", ":"):
+            if sep in line:
+                key, val = line.split(sep, 1)
+                props[key.strip()] = val.strip()
+                break
+    return props
+
+
+def android_signing_config(overrides=None):
+    """Resolve the public APK release key the way the engine gradle does.
+
+    Precedence: explicit ``overrides`` (CLI), then GBARECOMP_KEYSTORE* env,
+    then android/signing.local.properties (or its ``signingProperties``
+    pointer). Returns a dict with an absolute store_file, store_password,
+    key_alias and key_password, or None when no keystore is configured.
+    """
+    overrides = {k: v for k, v in (overrides or {}).items() if v}
+    props = {}
+    if SIGNING_LOCAL.is_file():
+        props = read_properties(SIGNING_LOCAL)
+        central = props.get("signingProperties")
+        if central:
+            central_path = Path(central).expanduser()
+            if not central_path.is_absolute():
+                # The engine resolves it against the android/ project dir.
+                central_path = REPO / "android" / central_path
+            if not central_path.is_file():
+                die("signing.local.properties points at a missing file: "
+                    f"{central}")
+            props = read_properties(central_path)
+
+    def pick(cli_key, env_key, prop_key):
+        return (overrides.get(cli_key) or os.environ.get(env_key)
+                or props.get(prop_key))
+
+    store = pick("keystore", "GBARECOMP_KEYSTORE", "storeFile")
+    if not store:
+        return None
+    store_path = Path(store).expanduser()
+    if not store_path.is_absolute():
+        # The engine resolves storeFile against the android/ project dir.
+        store_path = (REPO / "android" / store_path).resolve()
+    cfg = {
+        "store_file": str(store_path),
+        "store_password": pick("keystore_password",
+                               "GBARECOMP_KEYSTORE_PASSWORD",
+                               "storePassword"),
+        "key_alias": pick("key_alias", "GBARECOMP_KEY_ALIAS", "keyAlias"),
+        "key_password": pick("key_password", "GBARECOMP_KEY_PASSWORD",
+                             "keyPassword"),
+    }
+    if not cfg["store_password"] or not cfg["key_alias"]:
+        die("Android release keystore is missing its password or key alias",
+            hint="set GBARECOMP_KEYSTORE_PASSWORD / GBARECOMP_KEY_ALIAS, "
+                 "or android/signing.local.properties "
+                 "(storePassword / keyAlias)")
+    cfg["key_password"] = cfg["key_password"] or cfg["store_password"]
+    if not store_path.is_file():
+        die(f"Android release keystore not found: {store_path}")
+    return cfg
+
+
+def find_apksigner():
+    """Newest SDK build-tools apksigner, then whatever is on PATH."""
+    for env in ("ANDROID_HOME", "ANDROID_SDK_ROOT"):
+        root = os.environ.get(env)
+        if not root:
+            continue
+        build_tools = Path(root) / "build-tools"
+        if not build_tools.is_dir():
+            continue
+        candidates = [p / "apksigner" for p in build_tools.iterdir()
+                      if (p / "apksigner").is_file()
+                      and os.access(p / "apksigner", os.X_OK)]
+        if candidates:
+            candidates.sort(
+                key=lambda p: tuple(int(x) for x in
+                                    re.findall(r"\d+", p.parent.name)))
+            return str(candidates[-1])
+    return shutil.which("apksigner")
+
+
+def apk_signer_sha256(apk):
+    """SHA-256 of the APK's V2 signing certificate (lowercase hex)."""
+    apksigner = find_apksigner()
+    if not apksigner:
+        die("apksigner not found — cannot verify the APK signature",
+            hint="install Android SDK build-tools (ANDROID_HOME)")
+    r = subprocess.run([apksigner, "verify", "--print-certs", str(apk)],
+                       capture_output=True, text=True)
+    if r.returncode != 0:
+        die(f"apksigner rejected {Path(apk).name}",
+            hint=(r.stdout + r.stderr).strip()[-800:])
+    match = re.search(r"certificate SHA-256 digest:\s*([0-9a-fA-F:]+)",
+                      r.stdout)
+    if not match:
+        die(f"could not read the signing certificate of {Path(apk).name}")
+    return match.group(1).replace(":", "").lower()
+
+
+def keystore_signer_sha256(cfg):
+    """SHA-256 of the configured keystore's certificate (lowercase hex)."""
+    keytool = shutil.which("keytool")
+    if not keytool:
+        sys.path.insert(0, str(REPO))
+        import build_apk  # noqa: E402
+        java, _major = build_apk.find_java()
+        if java and (java.parent / "keytool").exists():
+            keytool = str(java.parent / "keytool")
+    if not keytool:
+        die("keytool not found — cannot read the release keystore",
+            hint="install a JDK or set JAVA_HOME")
+    r = subprocess.run([keytool, "-list", "-v",
+                        "-keystore", cfg["store_file"],
+                        "-storepass", cfg["store_password"],
+                        "-alias", cfg["key_alias"]],
+                       capture_output=True, text=True)
+    if r.returncode != 0:
+        die("could not read the Android release keystore",
+            hint=(r.stdout + r.stderr).strip()[-800:])
+    match = re.search(r"SHA256:\s*([0-9A-Fa-f:]+)", r.stdout)
+    if not match:
+        die("could not read the release certificate fingerprint")
+    return match.group(1).replace(":", "").lower()
+
+
 def git_version():
     r = subprocess.run(["git", "describe", "--tags", "--always", "--dirty"],
                        cwd=str(REPO), capture_output=True, text=True)
@@ -607,7 +742,7 @@ def stage_windows(version, strip=True, jobs=8):
     return zip_path
 
 
-def stage_apk(version):
+def stage_apk(version, signing=None):
     """Build, guard, and stage the public (ROM-less) Android APK artifact.
 
     Gradle without -PprivateRom embeds no ROM: the app boots into the SAF
@@ -617,6 +752,13 @@ def stage_apk(version):
     anyway), but its
     own gradle call: build_apk.step_gradle bakes in -PprivateRom.
 
+    Signing is the release key resolved by android_signing_config() (CLI,
+    GBARECOMP_KEYSTORE* env, or android/signing.local.properties). A public
+    APK must install over earlier releases, so a missing key is a hard
+    error — the old silent debug-key fallback is exactly how v2.4 shipped
+    uninstallable over v2.3. The built APK's V2 certificate is verified
+    against the configured keystore before staging.
+
     The artifact passes tools/android_apk_check.py --expect public (the
     same 8-check gate the private build answers, ROM-presence inverted:
     bundled BIOS hash-verified, embedded ROM forbidden) BEFORE staging, and
@@ -624,14 +766,18 @@ def stage_apk(version):
     app-debug.apk — only private builds get the engine's
     *-PRIVATE-rom-included.apk rename, so they can't be mistaken for
     releases; this name can't be mistaken either way).
-
-    assembleDebug is debug-signed. Shipping the DEBUG key is the open R5
-    decision (a release key via -PgbaKeystore lets sideloaded updates
-    install over earlier installs); until then the artifact stays
-    debug-signed and that stays flagged.
     """
     sys.path.insert(0, str(REPO))  # build_apk.py lives at the repo root
     import build_apk  # noqa: E402 (local import: zip-only runs need no SDK)
+    signing = android_signing_config(signing)
+    if signing is None:
+        die("no Android release signing key configured",
+            hint="the public APK must be signed with the release key so it "
+                 "installs over earlier releases. Put the key in "
+                 "android/signing.local.properties (storeFile, "
+                 "storePassword, keyAlias, keyPassword) or set "
+                 "GBARECOMP_KEYSTORE / GBARECOMP_KEYSTORE_PASSWORD / "
+                 "GBARECOMP_KEY_ALIAS")
     print("preflight: " + build_apk.step_preflight())
     abi = "arm64-v8a"
     jobs = max(1, min(16, os.cpu_count() or 8))
@@ -651,7 +797,11 @@ def stage_apk(version):
     gradlew = REPO / "android" / "gradlew"
     r = subprocess.run([str(gradlew), ":app:assembleDebug",
                         f"-PgbaAbis={abi}", f"-PgbaNativeJobs={jobs}",
-                        f"-PgbaVersionName={version_name}"],
+                        f"-PgbaVersionName={version_name}",
+                        f"-PgbaKeystore={signing['store_file']}",
+                        f"-PgbaKeystorePassword={signing['store_password']}",
+                        f"-PgbaKeyAlias={signing['key_alias']}",
+                        f"-PgbaKeyPassword={signing['key_password']}"],
                        cwd=str(REPO / "android"))
     if r.returncode != 0:
         die("gradle assembleDebug (public) failed",
@@ -672,11 +822,23 @@ def stage_apk(version):
         die(f"APK guard rejected the artifact ({apk.name}):\n{tail}",
             hint="a public release artifact may not contain ROM material — "
                  "see tools/android_apk_check.py")
+    # The signing-identity gate: the APK must carry the configured release
+    # certificate, not the local debug key. Without this, a machine with no
+    # signing config silently ships an APK that cannot update v2.3 (the
+    # v2.4 miss).
+    actual_signer = apk_signer_sha256(apk)
+    expected_signer = keystore_signer_sha256(signing)
+    if actual_signer != expected_signer:
+        die("APK signed with the wrong key: "
+            f"{actual_signer}",
+            hint=f"expected the release certificate {expected_signer} "
+                 f"({Path(signing['store_file']).name})")
     name = f"FFTARecomp-{version}-android-{abi}.apk"
     dst = OUT_DIR / name
     shutil.copy2(apk, dst)
     print(f"release: {name} sha1={sha1_file(dst)} "
-          f"size={dst.stat().st_size} (guard: --expect public)")
+          f"size={dst.stat().st_size} (guard: --expect public, "
+          f"signer: {actual_signer[:16]}…)")
 
 
 def stage_release(version, strip=True, binary=None, out_dir=None, folder=None,
@@ -793,7 +955,23 @@ def main(argv=None):
     ap.add_argument("--apk", action="store_true",
                     help="also build + guard + stage the public Android "
                          "APK (ROM-less; needs the Android SDK/NDK/JDK — "
-                         "android/README.md § Build)")
+                         "android/README.md § Build). Requires a release "
+                         "signing key (android/signing.local.properties, "
+                         "GBARECOMP_KEYSTORE*, or --keystore)")
+    ap.add_argument("--keystore", default=None,
+                    help="Android release keystore (default: "
+                         "GBARECOMP_KEYSTORE or "
+                         "android/signing.local.properties)")
+    ap.add_argument("--keystore-password", default=None,
+                    help="release keystore password (prefer the "
+                         "gitignored signing.local.properties or "
+                         "GBARECOMP_KEYSTORE_PASSWORD)")
+    ap.add_argument("--key-alias", default=None,
+                    help="release key alias (default: "
+                         "GBARECOMP_KEY_ALIAS / signing.local.properties)")
+    ap.add_argument("--key-password", default=None,
+                    help="release key password (default: the store "
+                         "password)")
     ap.add_argument("--windows", action="store_true",
                     help="cross-compile + guard + stage the static Windows "
                          "exe (issue #3, R2 — MinGW cross on a Linux box; "
@@ -839,7 +1017,12 @@ def main(argv=None):
           f"size={zip_path.stat().st_size} "
           f"({time.time() - t0:.1f}s)")
     if a.apk:
-        stage_apk(version)
+        stage_apk(version, signing={
+            "keystore": a.keystore,
+            "keystore_password": a.keystore_password,
+            "key_alias": a.key_alias,
+            "key_password": a.key_password,
+        })
     return 0
 
 
