@@ -12,6 +12,11 @@ Usage:
   .venv/bin/python tools/publish_release.py --version v1.7 --upload-only
   .venv/bin/python tools/publish_release.py --version v1.7 --publish
 
+Hand-written notes: drop a Highlights section in
+release-stage/notes-<version>.md (the script picks it up automatically) or
+pass --notes-file. --publish refuses to run without notes — the
+generate-notes body is only a compare link, not release notes.
+
 Defaults: build all four artifacts (Linux zip, public APK, static Windows
 zip, Steam Deck AppImage), upload them to the draft release, and leave the
 release as a draft. Pass --publish to make it live.
@@ -225,7 +230,11 @@ def main(argv=None):
     ap.add_argument("--publish", action="store_true",
                     help="flip the draft release to published")
     ap.add_argument("--notes-file", default=None,
-                    help="release notes file (passed to gh release edit)")
+                    help="hand-written release notes (Highlights section + "
+                         "compare link); defaults to release-stage/notes-"
+                         "<version>.md when that file exists. REQUIRED with "
+                         "--publish: the auto-generated body is only a "
+                         "compare link and is not a release note (v2.4 miss)")
     a = ap.parse_args(argv)
 
     version = a.version
@@ -241,6 +250,20 @@ def main(argv=None):
                       capture_output=True, text=True).stdout.strip():
         die("working tree is dirty — commit the release tree before "
             "building/publishing")
+
+    notes = Path(a.notes_file) if a.notes_file else OUT / f"notes-{version}.md"
+    if a.notes_file and not notes.is_file():
+        die(f"notes file not found: {notes}")
+    if not notes.is_file():
+        notes = None
+        if a.publish:
+            die(f"--publish requires hand-written notes (v2.4 shipped with "
+                "only the auto-generated compare link)",
+                hint=f"write release-stage/notes-{version}.md (Highlights + "
+                     f"compare link, see the v2.3 release) or pass --notes-file")
+        print(f"publish: WARNING: no notes file (release-stage/notes-{version}.md); "
+              "the release will keep the auto-generated body — write Highlights "
+              "before --publish", flush=True)
 
     selected = {}
     want = {
@@ -281,8 +304,8 @@ def main(argv=None):
     if view.returncode != 0:
         gh("release", "create", version, "--draft", "--generate-notes",
            "--title", f"FFTARecomp {version}", check=False)
-    if a.notes_file:
-        gh("release", "edit", version, "--notes-file", a.notes_file)
+    if notes:
+        gh("release", "edit", version, "--notes-file", str(notes))
     upload = [str(p) for p in paths.values()] + [str(sums)]
     gh("release", "upload", version, *upload, "--clobber")
     if a.publish:

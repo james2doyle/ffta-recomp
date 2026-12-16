@@ -10169,3 +10169,27 @@ Saved and writes `config.ini [Menu] haptics_enabled = 0`. Relaunched with
 proves the overlay row, persistence across restart, and live sink gating on
 device. Framework changes committed in gbarecompx `837bee7` (`main`, pushed)
 and pinned by this parent commit.
+
+## 2026-12-16 — release v2.4 + release-notes guard (publish_release.py)
+
+Cut **v2.4** at `72db96c` (4 commits over v2.3: haptics overlay toggle #33 +
+gbarecompx pin `837bee7`, app icon/box art #42, Android SDK docs/diagnostics).
+Tag pushed -> draft shell; `tools/publish_release.py --version v2.4
+--publish` built all four artifacts (compat container glibc<=2.35 verified,
+Windows static-import objdump guard, AppImage sweep+FULLY_STATIC smoke, APK
+public guard 8/8), wrote SHA256SUMS, uploaded 5 assets, published live
+2026-12-16T00:59:56Z.
+
+**Miss:** the release went live with only the auto-generated body (compare
+link) — no hand-written Highlights, unlike v2.3. Cause: `--notes-file`
+defaulted to None and nothing forced notes at publish time. Fixed in
+`tools/publish_release.py`: notes now default to
+`release-stage/notes-<version>.md` when present, and `--publish` without a
+resolved notes file is a hard error (draft uploads only warn). Docs updated
+to write the notes file before tagging: `docs/README.md` § Releasing,
+`tools/README.md`, `AGENTS.md` commands table. Notes for v2.4 were written
+retroactively (`release-stage/notes-v2.4.md`) and attached via
+`gh release edit`. Environment gotchas hit while running the pipeline from
+this terminal: the `PYTHON` env var corrupts `sys.executable` (run with
+`env -u PYTHON`), and the NDK lives under `~/Android/Sdk`, not
+`$ANDROID_HOME=/opt/android-sdk`.

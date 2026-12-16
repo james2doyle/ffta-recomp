@@ -120,6 +120,11 @@ builds and verifies the artifacts locally, where the dump lives:
 ```sh
 python3 build.py
 .venv/bin/python tools/check.py --jobs 8
+# write hand-written notes first (Highlights + compare link; the script
+# picks up release-stage/notes-vX.Y.md automatically and --publish refuses
+# to run without notes — an auto-generated body is not release notes):
+$EDITOR release-stage/notes-vX.Y.md
+git tag -a vX.Y -m "FFTARecomp vX.Y" && git push origin vX.Y
 .venv/bin/python tools/publish_release.py --version vX.Y
 # inspect the draft, then:
 .venv/bin/python tools/publish_release.py --version vX.Y --upload-only --publish
@@ -128,10 +133,11 @@ python3 build.py
 `publish_release.py` builds the Linux zip, public APK, static Windows zip,
 and Steam Deck AppImage (desktop binaries from the pinned Debian 12 compat
 container), re-verifies each artifact's guard, writes
-`SHA256SUMS-vX.Y.txt`, and uploads them to the tag's draft. The artifacts
-are ROM-less production builds: players pick their own dump in the
-launcher. `workflow_dispatch` on the tag workflow prepares the draft for an
-existing tag as a recovery path.
+`SHA256SUMS-vX.Y.txt`, attaches the notes from
+`release-stage/notes-vX.Y.md` (or `--notes-file`), and uploads everything
+to the tag's draft. The artifacts are ROM-less production builds: players
+pick their own dump in the launcher. `workflow_dispatch` on the tag
+workflow prepares the draft for an existing tag as a recovery path.
 
 ## Manual build route
 
